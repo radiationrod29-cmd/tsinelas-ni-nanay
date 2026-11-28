@@ -199,3 +199,97 @@ html.big #hand .card{width:104px;height:146px}
 .ed-ok{color:#2a9d8f;font-weight:700}
 
 html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition:none!important}
+
+/* =====================  PHONE-FIRST LAYOUT  ===================== */
+html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
+button,a,.card,.pileBtn,.gateBtn{touch-action:manipulation}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+header.top{padding-top:calc(6px + env(safe-area-inset-top))}
+.short{display:none}
+/* readable overlay text on small scenes */
+.tag{font-size:max(2.3cqw,10px);padding:0 max(1.4cqw,5px)}
+.bub{font-size:max(2.9cqw,11.5px);max-width:max(36cqw,150px);padding:max(.6cqw,2px) max(1.6cqw,7px);border-width:max(.45cqw,2px)}
+.turnFlag{font-size:max(3cqw,11px);padding:max(.2cqw,1px) max(2.4cqw,9px)}
+.pileBtn .cnt{font-size:max(2.8cqw,11px);line-height:max(5cqw,18px);min-width:max(5.5cqw,20px)}
+
+@media (max-width:700px){
+  html{font-size:15px} html.big{font-size:18px}
+  header.top{gap:6px;padding-left:8px;padding-right:8px}
+  header h1{font-size:1.1rem}
+  .long{display:none}.short{display:inline}
+  .mode{font-size:.7rem}
+  .hbtn{min-height:40px;min-width:40px;padding:0 8px;border-radius:10px}
+  main{padding:6px 6px calc(16px + env(safe-area-inset-bottom))}
+  .panel{padding:10px 12px;margin:8px 0;border-radius:14px}
+  .code{font-size:1.9rem;letter-spacing:4px}
+  /* ---- game screen fills the phone ---- */
+  #game{display:flex;flex-direction:column;min-height:calc(100dvh - 56px - env(safe-area-inset-top))}
+  #game .scene{width:calc(100% + 12px);margin:-6px -6px 0;border-left:0;border-right:0;border-radius:0;border-top:0}
+  html.big #game .scene{width:calc(100% + 12px)}
+  .chips{flex-wrap:nowrap;overflow-x:auto;margin:6px 0 0;padding-bottom:2px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;font-size:.82rem;padding:1px 8px}
+  #statusRow{margin:4px 0 2px}
+  #logVis{font-size:.85rem;min-height:2.4em}
+  #know{font-size:.8rem;flex-basis:100%}
+  .nope-bar{position:fixed;left:6px;right:6px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:90;box-shadow:0 6px 0 #1d1a16;margin:0}
+  .nope-bar .row-btns{margin:6px 0 0}.nope-bar .pbtn{flex:1;min-height:52px;font-size:1.1rem}
+  #handWrap{margin-top:auto;border-radius:16px 16px 0 0;border-bottom:0;margin-left:-6px;margin-right:-6px;padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
+  #handHead h2{font-size:.95rem}
+  #drawBtn{min-height:52px;font-size:1.05rem;padding:0 18px}
+  #hand{padding:14px 4px 6px}
+  #hand .card{width:74px;height:104px;margin-right:-12px;font-size:14px}
+  #hand .card .emo{font-size:2.1em}
+  html.big #hand .card{width:90px;height:126px}
+  #panel{min-height:52px;padding:6px 2px 0;gap:8px}
+  #panel p{font-size:.88rem;flex-basis:100%}
+  #panel .pbtn{flex:1 1 auto;min-height:48px}
+  #leaveGame{min-height:40px;font-size:.85rem}
+  #game > .row-btns{margin:4px 0 0}
+  /* editor rows stack */
+  .ed-row{grid-template-columns:1fr}
+  .ed-row > div:first-child{display:flex;justify-content:center}
+}
+/* phone held sideways: scene left, controls right */
+@media (orientation:landscape) and (max-height:520px){
+  header.top{padding-top:4px;padding-bottom:4px}
+  .hbtn{min-height:36px;min-width:36px}
+  main{max-width:none;padding:4px 8px}
+  #game{display:grid;grid-template-columns:min(56vw,calc((100dvh - 56px) * 1.25)) minmax(0,1fr);grid-auto-rows:min-content;gap:0 10px;align-items:start}
+  #game .scene{grid-row:1 / span 6;width:100%;margin:0;border:3px solid var(--line);border-radius:12px}
+  html.big #game .scene{width:100%}
+  #game > :not(.scene){grid-column:2;min-width:0}
+  #handHead h2{font-size:.85rem}
+  #drawBtn{padding:0 12px;font-size:.95rem}
+  #panel .pbtn{min-height:42px;padding:0 10px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;margin:0}
+  .chip{flex:none;font-size:.8rem}
+  #logVis{font-size:.8rem;min-height:0}
+  #handWrap{padding:4px}
+  #hand{padding:10px 4px 4px}
+  #hand .card{width:64px;height:90px;font-size:12px;margin-right:-12px}
+  #drawBtn{min-height:44px}
+  #panel{min-height:0;padding-top:4px}
+  #panel p{font-size:.8rem}
+  .nope-bar{position:fixed;right:8px;left:auto;width:min(46vw,420px);bottom:8px;z-index:90}
+}
+
+.mode .mtxt{margin-left:3px}
+#hdrLeave{display:none}
+@media (max-width:700px){
+  .mode .mtxt{display:none}
+  .mode{background:transparent;padding:0}
+  body.in-game #hdrLeave{display:inline-block}
+  body.in-game #game > .row-btns{display:none}
+}
+
+@media (max-width:700px){
+  #handHead{flex-wrap:nowrap}
+  #handHead h2{white-space:nowrap}
+  #drawBtn{margin-left:auto}
+  #turnTimer{white-space:nowrap}
+  header.top{flex-wrap:nowrap}
+  .hbtns{gap:4px}
+}
+@media (max-width:700px){ header h1{white-space:nowrap} }
+@media (max-width:380px){ .hbtn{min-width:38px;min-height:38px;padding:0 6px} header h1{font-size:1rem} }

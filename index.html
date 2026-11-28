@@ -2,7 +2,14 @@
 <html lang="fil">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0038a8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tsinelas">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Tsinelas ni Nanay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
@@ -11,10 +18,11 @@
 </head>
 <body>
 <header class="top">
-  <h1><a href="./" id="homeLink">Tsinelas ni Nanay 🩴</a></h1>
+  <h1><a href="./" id="homeLink"><span class="long">Tsinelas ni Nanay</span><span class="short">Tsinelas</span> 🩴</a></h1>
   <span class="mode" id="modeBadge"></span>
   <div class="hbtns">
-    <button class="hbtn" id="helpBtn">Paano?</button>
+    <button class="hbtn" id="hdrLeave" aria-label="Umalis sa laro">🚪</button>
+    <button class="hbtn" id="helpBtn" aria-label="Paano maglaro"><span class="long">Paano?</span><span class="short">?</span></button>
     <button class="hbtn" id="bigBtn" aria-pressed="false" title="Large text">Aa+</button>
     <button class="hbtn" id="rmBtn" aria-pressed="false" title="Reduce motion">🐢</button>
     <button class="hbtn" id="sndBtn" aria-pressed="true" title="Sound">🔊</button>
@@ -61,7 +69,7 @@
     <h2 id="lobbyTitle">Room</h2>
     <div class="code-box">
       <div><span class="lbl">Room code</span><strong id="lobbyCode" class="code">-----</strong> <span id="lobbyLock"></span></div>
-      <div class="row-btns"><button class="pbtn sun" id="copyInvite">📋 Kopyahin ang invite</button></div>
+      <div class="row-btns"><button class="pbtn sun" id="copyInvite">📤 I-share ang invite</button></div>
     </div>
     <p class="small" id="inviteText"></p>
   </div>
@@ -95,7 +103,7 @@
   </div>
   <section id="handWrap" aria-labelledby="handTitle">
     <div id="handHead">
-      <h2 id="handTitle">Your hand · <span id="handCnt">0</span> baraha</h2>
+      <h2 id="handTitle"><span class="long">Your hand · </span><span class="short">🃏 </span><span id="handCnt">0</span> baraha</h2>
       <span id="turnTimer" class="small"></span>
       <button id="drawBtn" class="pbtn sun">⬇ Bumunot (draw)</button>
     </div>

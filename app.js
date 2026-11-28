@@ -14,7 +14,9 @@ let NET = null, ROOM = null;
 
 // ---------- sound (generated, no files) ----------
 let AC;
+const BUZZ = { turn: [60], tsak: [90, 40, 140], nope: [40], mano: [30, 30, 30] };
 export function snd(kind) {
+  if (BUZZ[kind] && navigator.vibrate) { try { navigator.vibrate(BUZZ[kind]); } catch (e) {} }
   if (!OPT.snd) return;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
@@ -36,8 +38,16 @@ export function snd(kind) {
 }
 
 function botAvatars(humanAvatars, n) { const used = new Set(humanAvatars), out = []; for (let i = 0; i < n; i++) { const av = AVATARS.find(a => !used.has(a.id))?.id ?? i % AVATARS.length; used.add(av); out.push(av); } return out; }
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ROOM && ROOM.room?.status !== 'lobby') keepAwake(true); });
 // ---------- small UI helpers ----------
-function show(id) { document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id); window.scrollTo(0, 0); }
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id); document.body.classList.toggle('in-game', id === 'game'); window.scrollTo(0, 0); }
 function toast(t, ms = 2200) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), ms); }
 function live(t) { const p = document.createElement('p'); p.textContent = t; $('#live').appendChild(p); while ($('#live').children.length > 6) $('#live').firstChild.remove(); }
 let modalOpen = null;
@@ -139,7 +149,7 @@ class Room {
     this.promptKey = null; this.prompt = null; this.passKey = null; this.layoutKey = null; this.overShown = false; this.peekSeq = 0; this.stolenSeen = 0;
   }
   every(ms, fn) { const t = setInterval(() => { if (!this.dead) fn(); }, ms); this.timers.push(t); }
-  destroy() { this.dead = true; this.timers.forEach(clearInterval); this.unsub && this.unsub(); if (modalOpen) modalOpen.close(undefined); }
+  destroy() { keepAwake(false); this.dead = true; this.timers.forEach(clearInterval); this.unsub && this.unsub(); if (modalOpen) modalOpen.close(undefined); }
   async start() {
     this.room = await this.net.getRoom(this.id);
     if (!this.room) return goHome('Wala na ang room, o hindi ka kasali.');
@@ -178,7 +188,7 @@ class Room {
       const sec = await this.net.readSecret(this.id).catch(() => null);
       if (sec && sec.s) { this.s = sec.s; this.v = sec.v || 0; this.lastAct = sec.lastAct || 0; this.dirty = true; }
     }
-    show('game'); this.ensureScene();
+    show('game'); this.ensureScene(); this.render(); keepAwake(true);
     if (!this.isHost) this.poll();
   }
   // ---------------- LOBBY ----------------
@@ -195,6 +205,7 @@ class Room {
     $('#copyInvite').hidden = !!this.opts.practice;
     $('#copyInvite').onclick = async () => {
       const text = `Tara, laro tayo ng Tsinelas ni Nanay! 🩴\nRoom code: ${r.code}${link ? `\n${link}` : ''}`;
+      if (navigator.share && link) { try { await navigator.share({ title: 'Tsinelas ni Nanay', text: `Tara, laro tayo ng Tsinelas ni Nanay! 🩴 Room code: ${r.code}`, url: link }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(text); toast('Nakopya ang invite!'); } catch (e) { await ask({ title: 'Kopyahin ito', html: `<p style="white-space:pre-wrap;user-select:all">${esc(text)}</p>`, buttons: [{ label: 'Sige', value: 1 }] }); }
     };
     $('#lobbyCount').textContent = `(${total}/${r.max_players})`;
@@ -240,8 +251,9 @@ class Room {
     try {
       const old = await this.net.readActions(this.id, 0); if (old.length) { this.lastAct = old[old.length - 1].id; await this.net.deleteActions(this.id, this.lastAct); }
       await this.net.clearHands(this.id);
+      this.room.status = 'playing';
       this.dirty = true; await this.publish();
-      await this.net.updateRoom(this.id, { status: 'playing' }); this.room.status = 'playing';
+      await this.net.updateRoom(this.id, { status: 'playing' });
     } catch (e) { $('#lobbyMsg').textContent = friendly(e); this.s = null; return; }
     this.route();
   }
@@ -506,6 +518,7 @@ class Room {
   }
 }
 $('#leaveGame').onclick = () => ROOM && ROOM.leave();
+$('#hdrLeave').onclick = () => ROOM && ROOM.leave();
 
 // ---------- boot ----------
 (async function boot() {
@@ -513,7 +526,8 @@ $('#leaveGame').onclick = () => ROOM && ROOM.leave();
   const qs = new URLSearchParams(location.search); if (qs.get('join')) $('#joinCode').value = qs.get('join').toUpperCase().slice(0, 5);
   try { NET = await createNet(); }
   catch (e) { NET = await createLocalNet(); show('home'); $('#homeMsg').textContent = 'Hindi makakonekta sa Supabase: ' + friendly(e) + ' Local test mode muna.'; }
-  $('#modeBadge').textContent = NET.mode === 'supabase' ? '🟢 Online' : '🧪 Local test mode';
+  $('#modeBadge').innerHTML = NET.mode === 'supabase' ? '🟢<span class="mtxt">Online</span>' : '🧪<span class="mtxt">Local test mode</span>';
+  $('#modeBadge').setAttribute('title', NET.mode === 'supabase' ? 'Online' : 'Local test mode');
   if (location.hash === '#editor') { show('editor'); openEditor(NET, { modal: ask, toast }); return; }
   let saved = null; try { saved = JSON.parse(sessionStorage.getItem('tn_room') || 'null'); } catch (e) {}
   if (saved && saved.roomId) {
