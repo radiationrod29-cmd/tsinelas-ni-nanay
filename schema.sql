@@ -141,6 +141,13 @@ create policy sets_insert on public.card_sets for insert to authenticated with c
 create policy sets_update on public.card_sets for update to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 create policy sets_delete on public.card_sets for delete to authenticated using (owner_id = auth.uid());
 
+-- ---------- table access for signed-in players (rules above still decide which rows) ----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.rooms, public.room_players, public.game_state,
+  public.private_hands, public.host_secrets, public.actions, public.card_sets to authenticated;
+revoke all on public.room_secrets from anon, authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- ---------- room functions ----------
 create function public.create_room(p_name text, p_password text, p_max int, p_display text, p_avatar int)
 returns table (room_id uuid, room_code text)
