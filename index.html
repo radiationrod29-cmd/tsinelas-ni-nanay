@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tsinelas ni Nanay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A9%B4%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <h1><a href="./" id="homeLink">Tsinelas ni Nanay 🩴</a></h1>
+  <span class="mode" id="modeBadge"></span>
+  <div class="hbtns">
+    <button class="hbtn" id="helpBtn">Paano?</button>
+    <button class="hbtn" id="bigBtn" aria-pressed="false" title="Large text">Aa+</button>
+    <button class="hbtn" id="rmBtn" aria-pressed="false" title="Reduce motion">🐢</button>
+    <button class="hbtn" id="sndBtn" aria-pressed="true" title="Sound">🔊</button>
+  </div>
+</header>
+
+<main>
+<!-- ================= HOME ================= -->
+<section id="home" class="screen" hidden>
+  <div class="hero">
+    <p class="tag-line">Ang card game ng barrio. Huwag mong mabunot ang tsinelas ni Nanay!</p>
+  </div>
+  <div class="panel you-card">
+    <h2>Ikaw</h2>
+    <label class="fld">Pangalan <input id="myName" maxlength="20" autocomplete="nickname" placeholder="Hal. Rod"></label>
+    <fieldset class="avatars"><legend>Pumili ng itsura</legend><div id="avatarPick" class="avatar-grid"></div></fieldset>
+  </div>
+  <div class="two">
+    <form class="panel" id="hostForm">
+      <h2>🏠 Mag-host ng room</h2>
+      <label class="fld">Pangalan ng room <input id="roomName" maxlength="40" placeholder="Tsinelas sa Bahay ni Lola"></label>
+      <label class="fld">Password (opsyonal) <input id="hostPw" type="password" maxlength="40" autocomplete="new-password" placeholder="Iwanang blangko kung bukas"></label>
+      <label class="fld">Ilang manlalaro (pati bots)
+        <select id="maxPlayers"><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+      <button class="pbtn sun big-btn" type="submit">Gumawa ng room</button>
+    </form>
+    <form class="panel" id="joinForm">
+      <h2>🚪 Sumali sa room</h2>
+      <label class="fld">Room code <input id="joinCode" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="ABCDE" class="code-in"></label>
+      <label class="fld">Password <input id="joinPw" type="password" maxlength="40" autocomplete="off" placeholder="Kung meron"></label>
+      <button class="pbtn big-btn" type="submit">Sumali</button>
+    </form>
+  </div>
+  <div class="row-btns">
+    <button class="pbtn alt" id="practiceBtn">🤖 Practice laban sa bots</button>
+    <button class="pbtn alt" id="editorBtn">🛠 Developer: card editor</button>
+  </div>
+  <p class="msg" id="homeMsg" role="alert"></p>
+</section>
+
+<!-- ================= LOBBY ================= -->
+<section id="lobby" class="screen" hidden>
+  <div class="panel">
+    <h2 id="lobbyTitle">Room</h2>
+    <div class="code-box">
+      <div><span class="lbl">Room code</span><strong id="lobbyCode" class="code">-----</strong> <span id="lobbyLock"></span></div>
+      <div class="row-btns"><button class="pbtn sun" id="copyInvite">📋 Kopyahin ang invite</button></div>
+    </div>
+    <p class="small" id="inviteText"></p>
+  </div>
+  <div class="panel">
+    <h2>Mga manlalaro <span id="lobbyCount"></span></h2>
+    <ul id="lobbyPlayers" class="plist"></ul>
+    <div id="hostControls" class="host-controls" hidden>
+      <div class="row-btns"><button class="pbtn alt" id="addBot">＋ Bot</button><button class="pbtn alt" id="removeBot">− Bot</button></div>
+      <label class="fld">Card set <select id="setPick"></select></label>
+      <label class="fld">Bilis <select id="speedPick"><option value="1">Normal (buong animation)</option><option value="0.5">⚡ Bilis</option></select></label>
+      <button class="pbtn sun big-btn" id="startBtn">▶ Simulan ang laro</button>
+    </div>
+    <p id="waitHost" class="small" hidden>Hinihintay ang host na magsimula…</p>
+  </div>
+  <div class="row-btns"><button class="pbtn red" id="leaveLobby">Umalis</button></div>
+  <p class="msg" id="lobbyMsg" role="alert"></p>
+</section>
+
+<!-- ================= GAME ================= -->
+<section id="game" class="screen" hidden>
+  <div id="scene" class="scene"></div>
+  <div id="chips" class="chips" aria-label="Mga manlalaro"></div>
+  <div id="statusRow">
+    <div id="logVis"></div>
+    <div id="know" hidden></div>
+  </div>
+  <div id="nopeBar" class="nope-bar" hidden role="region" aria-label="Ayoko window">
+    <div class="timer"><span id="nopeFill"></span></div>
+    <p id="nopeText"></p>
+    <div class="row-btns"><button class="pbtn red" id="nopeYes">✋ Ayoko!</button><button class="pbtn alt" id="nopeNo">Hayaan</button></div>
+  </div>
+  <section id="handWrap" aria-labelledby="handTitle">
+    <div id="handHead">
+      <h2 id="handTitle">Your hand · <span id="handCnt">0</span> baraha</h2>
+      <span id="turnTimer" class="small"></span>
+      <button id="drawBtn" class="pbtn sun">⬇ Bumunot (draw)</button>
+    </div>
+    <div id="hand" role="group" aria-label="Your cards"></div>
+    <div id="panel"></div>
+  </section>
+  <div class="row-btns"><button class="pbtn alt" id="leaveGame">Umalis sa laro</button></div>
+</section>
+
+<!-- ================= EDITOR ================= -->
+<section id="editor" class="screen" hidden>
+  <div class="panel">
+    <h2>🛠 Card editor (developer)</h2>
+    <p class="small">Palitan ang pangalan, itsura, paliwanag at dami ng bawat baraha. Pumili ng epekto mula sa mga gumaganang epekto ng laro. Ang host ang pipili ng card set bago magsimula.</p>
+    <div class="row-btns">
+      <label class="fld inline">Card set <select id="edSetPick"></select></label>
+      <button class="pbtn alt" id="edNew">＋ Bagong set (kopya)</button>
+      <button class="pbtn alt" id="edImportBtn">⬆ Import JSON</button><input type="file" id="edImport" accept="application/json,.json" hidden>
+      <button class="pbtn alt" id="edExport">⬇ Export JSON</button>
+    </div>
+  </div>
+  <div class="panel" id="edBody"></div>
+  <p class="msg" id="edMsg" role="alert"></p>
+</section>
+</main>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div id="mbox"></div></div>
+<div id="live" class="sr" aria-live="polite"></div>
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
