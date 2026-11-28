@@ -17,6 +17,7 @@ export function friendly(e) {
   const m = String(e?.message || e || '');
   for (const k in ERR) if (m.includes(k)) return ERR[k];
   if (/anonymous/i.test(m) && /disabled/i.test(m)) return 'Naka-off ang anonymous sign-ins sa Supabase (Authentication → Providers).';
+  if (/permission denied for function/i.test(m)) return 'Hindi ma-verify ang login sa browser na ito. I-refresh ang page. Kung nasa Messenger/Facebook/Instagram ka, buksan ang link sa Safari o Chrome.';
   if (/Failed to fetch|NetworkError/i.test(m)) return 'Hindi maabot ang server. Tingnan ang internet o ang Supabase URL.';
   return m || 'May mali.';
 }
@@ -32,23 +33,42 @@ class SupabaseNet {
   constructor() { this.mode = 'supabase'; }
   async init() {
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-    this.sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+    // Storage that never throws: some in-app browsers block or wipe localStorage.
+    const mem = new Map();
+    const storage = {
+      getItem: k => { try { const v = localStorage.getItem(k); if (v !== null) return v; } catch (e) {} return mem.has(k) ? mem.get(k) : null; },
+      setItem: (k, v) => { mem.set(k, v); try { localStorage.setItem(k, v); } catch (e) {} },
+      removeItem: k => { mem.delete(k); try { localStorage.removeItem(k); } catch (e) {} },
+    };
+    this.sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, storage, storageKey: 'tn-auth' } });
+    const session = await this.ensureAuth();
+    this.me = session.user.id;
+    return this.me;
+  }
+  // Make sure requests carry a signed-in (anonymous) session, signing in again if it was lost.
+  async ensureAuth() {
     let { data: { session } } = await this.sb.auth.getSession();
+    if (session && session.expires_at && session.expires_at * 1000 < Date.now() + 30000) {
+      const r = await this.sb.auth.refreshSession(); session = r.data?.session || null;
+    }
     if (!session) {
       const { data, error } = await this.sb.auth.signInAnonymously();
       if (error) throw error;
       session = data.session;
+      if (!session) throw new Error('NOT_SIGNED_IN');
     }
-    this.me = session.user.id;
-    return this.me;
+    if (this.me && session.user.id !== this.me) this.me = session.user.id;
+    return session;
   }
   async q(p) { const { data, error } = await p; if (error) throw error; return data; }
   async createRoom({ name, password, max, display, avatar }) {
+    await this.ensureAuth();
     const d = await this.q(this.sb.rpc('create_room', { p_name: name, p_password: password || '', p_max: max, p_display: display, p_avatar: avatar }));
     const row = Array.isArray(d) ? d[0] : d;
     return { roomId: row.room_id, code: row.room_code };
   }
   async joinRoom({ code, password, display, avatar }) {
+    await this.ensureAuth();
     return await this.q(this.sb.rpc('join_room', { p_code: code, p_password: password || '', p_display: display, p_avatar: avatar }));
   }
   async getRoom(id) { return await this.q(this.sb.from('rooms').select('*').eq('id', id).maybeSingle()); }

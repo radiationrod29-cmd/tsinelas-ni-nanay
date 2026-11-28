@@ -528,6 +528,9 @@ $('#hdrLeave').onclick = () => ROOM && ROOM.leave();
   catch (e) { NET = await createLocalNet(); show('home'); $('#homeMsg').textContent = 'Hindi makakonekta sa Supabase: ' + friendly(e) + ' Local test mode muna.'; }
   $('#modeBadge').innerHTML = NET.mode === 'supabase' ? '🟢<span class="mtxt">Online</span>' : '🧪<span class="mtxt">Local test mode</span>';
   $('#modeBadge').setAttribute('title', NET.mode === 'supabase' ? 'Online' : 'Local test mode');
+  if (/FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|MicroMessenger/i.test(navigator.userAgent)) {
+    $('#homeMsg').textContent = 'Tip: nasa loob ka ng Messenger/Facebook browser. Para siguradong gumana, i-tap ang ⋯ at piliin ang "Open in Safari/Chrome".';
+  }
   if (location.hash === '#editor') { show('editor'); openEditor(NET, { modal: ask, toast }); return; }
   let saved = null; try { saved = JSON.parse(sessionStorage.getItem('tn_room') || 'null'); } catch (e) {}
   if (saved && saved.roomId) {
