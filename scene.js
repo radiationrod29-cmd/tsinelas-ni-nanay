@@ -339,6 +339,56 @@ export class Scene {
       anim(h, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-150%) scale(1.15)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-330%) scale(1)', opacity: 0 }], { duration: 1300 }).then(() => h.remove());
     }, delay * motion.speed);
   }
+  // Big centre card: who played what (or what you drew / got). cards = array of card defs.
+  async spotlight(cards, { from, title = '', sub = '', tone = '', dest = 'table', stamp = '' } = {}) {
+    const el = document.createElement('div'); el.className = 'spot ' + tone;
+    const n = cards.length;
+    el.innerHTML = `<div class="spot-cards">${cards.map((d, i) => `<div class="card spotcard ${cardCls(d)}" style="--r:${(i - (n - 1) / 2) * 10}deg;--x:${(i - (n - 1) / 2) * 30}%">${cardFace(d)}</div>`).join('')}${stamp ? `<span class="stamp">${esc(stamp)}</span>` : ''}</div>` +
+      (title || sub ? `<div class="spot-cap">${title ? `<b>${esc(title)}</b>` : ''}${sub ? `<span>${esc(sub)}</span>` : ''}</div>` : '');
+    this.ov.appendChild(el);
+    const f = from || { x: 50, y: 110 };
+    await anim(el, [{ left: f.x + '%', top: f.y + '%', transform: 'translate(-50%,-50%) scale(.25)', opacity: 0 },
+      { left: '50%', top: '44%', transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: .75 },
+      { left: '50%', top: '44%', transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    await wait(1150);
+    if (dest === 'table') {
+      const tx = 54 + Math.random() * 12, ty = 64 + Math.random() * 10;
+      await anim(el, [{ left: '50%', top: '44%', transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { left: tx + '%', top: ty + '%', transform: 'translate(-50%,-50%) scale(.45)', opacity: .2 }], { duration: 320, easing: 'ease-in' });
+      el.remove();
+      const placed = cards.map(d => this.placeOnTable(d, tx, ty));
+      this.snd('toss');
+      return placed;
+    } else if (dest === 'hand') {
+      await anim(el, [{ left: '50%', top: '44%', transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { left: '50%', top: '118%', transform: 'translate(-50%,-50%) scale(.6)', opacity: .3 }], { duration: 360, easing: 'ease-in' });
+      el.remove();
+    } else if (dest && dest.x != null) {
+      await anim(el, [{ left: '50%', top: '44%', transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { left: dest.x + '%', top: dest.y + '%', transform: 'translate(-50%,-50%) scale(.3)', opacity: .2 }], { duration: 380, easing: 'ease-in' });
+      el.remove();
+    } else { await anim(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 }); el.remove(); }
+  }
+  placeOnTable(def, tx, ty) {
+    const el = document.createElement('div'); el.className = 'card tcard ' + cardCls(def); el.innerHTML = cardFace(def);
+    const x = tx + (Math.random() * 4 - 2), y = ty + (Math.random() * 4 - 2), rot = Math.random() * 60 - 30;
+    el.style.left = x + '%'; el.style.top = y + '%'; el.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`;
+    this.ov.insertBefore(el, this.$('.nanayBub')); this.tossed.push(el); if (this.tossed.length > 10) this.tossed.shift().remove();
+    return el;
+  }
+  stampLast(text) {
+    const el = this.tossed[this.tossed.length - 1]; if (!el) return;
+    el.querySelector('.stamp')?.remove();
+    const s = document.createElement('span'); s.className = 'stamp'; s.textContent = text; el.appendChild(s);
+  }
+  banner(text, tone = '') {
+    const b = document.createElement('div'); b.className = 'banner ' + tone; b.textContent = text; this.ov.appendChild(b);
+    if (RM()) { setTimeout(() => b.remove(), 1600); return; }
+    anim(b, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: .15 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .85 }, { transform: 'translate(-50%,-50%) scale(.95)', opacity: 0 }], { duration: 1700 }).then(() => b.remove());
+  }
+  plusOne(pid, text = '+1') {
+    const p = this.tossFrom(pid), d = document.createElement('div'); d.className = 'plus'; d.textContent = text;
+    d.style.left = p.x + '%'; d.style.top = p.y + '%'; this.ov.appendChild(d);
+    if (RM()) { setTimeout(() => d.remove(), 900); return; }
+    anim(d, [{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: 'translate(-50%,-220%)', opacity: 0 }], { duration: 1100 }).then(() => d.remove());
+  }
   mark(pid, cls, on) { const b = this.seatEl(pid); if (b) b.classList.toggle(cls, on); }
 }
 const T_DOOR = [-6, -29, .28], T_GATE = [0, 0, 1];

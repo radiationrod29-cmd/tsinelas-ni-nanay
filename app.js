@@ -146,6 +146,7 @@ class Room {
     this.pub = null; this.priv = null; this.v = 0; this.lastFx = -1; this.fxChain = Promise.resolve(); this.recvAt = 0;
     this.sel = null; this.timers = []; this.unsub = null; this.dead = false;
     this.s = null; this.lastAct = 0; this.lastPriv = {}; this.publishing = false; this.dirty = false;
+    this.newIds = new Set(); this.prevIds = null; this.newAt = 0; this.lastPlayEls = [];
     this.promptKey = null; this.prompt = null; this.passKey = null; this.layoutKey = null; this.overShown = false; this.peekSeq = 0; this.stolenSeen = 0;
   }
   every(ms, fn) { const t = setInterval(() => { if (!this.dead) fn(); }, ms); this.timers.push(t); }
@@ -298,6 +299,7 @@ class Room {
     } catch (e) { this.dirty = true; } finally { this.publishing = false; }
   }
   async send(a) {
+    if (a.t === 'play' || a.t === 'draw') this.newIds.clear();
     if (this.isHost) { const r = apply(this.s, this.me, a, Date.now()); if (!r.ok && a.t !== 'pass') toast(r.err); this.dirty = true; this.publish(); return; }
     try { await this.net.sendAction(this.id, a); } catch (e) { toast(friendly(e)); }
   }
@@ -327,8 +329,25 @@ class Room {
       const first = this.peekSeq === 0 && this.pubFirstPeekSkip; this.peekSeq = data.peek.seq;
       if (!first) this.fxChain = this.fxChain.then(() => ask({ title: '👀 Silip: top 3', html: '<p>Ito ang susunod na mabubunot, mula sa itaas. Sa iyo lang ito.</p>', cardShow: data.peek.cards.map(k => this.def(k)), label: i => i === 0 ? '1 (top)' : String(i + 1), buttons: [{ label: 'Sige', value: 1 }] }));
     }
-    for (const s of data.stolen || []) if (s.id > this.stolenSeen) { this.stolenSeen = s.id; toast(`Nakuha mo: ${this.def(s.k).name}`); }
+    const ids = new Set((data.hand || []).map(c => c.id));
+    if (this.prevIds) { for (const id of ids) if (!this.prevIds.has(id)) { this.newIds.add(id); this.newAt = Date.now(); } }
+    this.prevIds = ids;
     this.render();
+  }
+  async waitPriv(pick, ms = 2500) {
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms) {
+      const v = pick(this.priv || {}); if (v) return v;
+      if (!this.isHost) { const h = await this.net.readMyHand(this.id).catch(() => null); if (h) this.onHand(h); }
+      await new Promise(r => setTimeout(r, 250));
+    }
+    return pick(this.priv || {});
+  }
+  blurb(e) {
+    const T = e.target ? (e.target === this.me ? 'sa iyo' : `kay ${this.name(e.target)}`) : '';
+    return ({ attack: 'Tapos ang turn nang hindi bumubunot. Ang susunod: 2 turns!', skip: 'Tinapos ang turn nang hindi bumubunot.',
+      favor: `Humihingi ng isang baraha ${T}.`, shuffle: 'Hinahalo ang pile.', peek: 'Sinisilip ang top 3 ng pile.',
+      pair: `Aagaw ng random na baraha ${T}.`, three: `Hinihingi ang ${e.named ? this.def(e.named).name : 'isang baraha'} ${T}.` })[e.kind] || '';
   }
   def(k) { return (this.pub?.set?.cards || DEFAULT_SET.cards).find(c => c.key === k) || { name: k, emo: '❔', effect: 'none' }; }
   name(id) { return this.pub?.players.find(p => p.id === id)?.name || '?'; }
@@ -351,8 +370,25 @@ class Room {
   async playFx(e) {
     const sc = this.scene, fast = motion.speed < 1, me = this.me, N = id => id === me ? 'Ikaw' : this.name(id);
     switch (e.t) {
-      case 'toss': await sc.toss(e.pid, this.def(e.k), e.n || 1); if (e.nope) { snd('nope'); sc.say(e.pid, 'AYOKO! ✋'); } break;
-      case 'draw': await sc.draw(e.pid); break;
+      case 'toss': {
+        const d = this.def(e.k), who = e.pid === me ? 'Ikaw' : this.name(e.pid), from = sc.tossFrom(e.pid);
+        if (e.nope) {
+          snd('nope'); sc.say(e.pid, 'AYOKO! ✋');
+          await sc.spotlight([d], { from, title: `${who}: AYOKO!`, sub: e.canceling ? 'Ibinalik ang baraha! (Ayoko sa Ayoko)' : 'Kinansela ang barahang kakalaro!', tone: 'bad' });
+          break;
+        }
+        const n = e.n || 1, label = n === 3 ? `Tatluhan: 3× ${d.name}` : n === 2 ? `Pares: 2× ${d.name}` : d.name;
+        this.lastPlayEls = (await sc.spotlight(Array(n).fill(d), { from, title: `${who === 'Ikaw' ? 'Naglaro ka' : who + ' naglaro'}: ${label}`, sub: this.blurb(e) })) || [];
+        break;
+      }
+      case 'draw': {
+        if (e.bomb) { snd('nope'); await sc.spotlight([this.def(e.k)], { from: { x: 44.5, y: 71 }, title: `${e.pid === me ? 'Ikaw' : this.name(e.pid)}: nabunot ang TSINELAS!`, sub: 'Lagot… narito si Nanay!', tone: 'bad', dest: 'none' }); break; }
+        if (e.pid === me) {
+          const ld = await this.waitPriv(p => p.lastDraw && p.lastDraw.seq >= e.seq && p.lastDraw);
+          if (ld) { const d = this.def(ld.k); snd('draw'); await sc.spotlight([d], { from: { x: 44.5, y: 71 }, title: `Nakabunot ka: ${d.name}`, sub: d.desc || '', tone: 'good', dest: 'hand' }); break; }
+        }
+        await sc.draw(e.pid); sc.plusOne(e.pid); break;
+      }
       case 'nanay':
         sc.nanayBusy = true; sc.setSkip(true);
         if (e.pid !== me) sc.say(e.pid, pick(['Patay… 😰', 'Hala! 😨', 'Nay, sandali po!']), 1400);
@@ -362,7 +398,7 @@ class Room {
         await wait(900); sc.nPose('point mad'); await sc.camera(.5, .5, 1, 400);
         break;
       case 'mano':
-        await sc.toss(e.pid, this.def(e.k), 1); snd('mano');
+        snd('mano'); await sc.spotlight([this.def(e.k)], { from: sc.tossFrom(e.pid), title: `${e.pid === me ? 'Ikaw' : this.name(e.pid)}: Mano po!`, sub: 'Ligtas kay Nanay!', tone: 'good' });
         sc.mark(e.pid, 'bow', true); sc.nPose('rest soft'); snd('heart');
         sc.floaty('❤️', 20, 10); sc.floaty('💕', 25, 6, 250);
         sc.say(e.pid, 'Mano po, Nay 🙏', 1800); sc.big('MANO PO!');
@@ -384,11 +420,20 @@ class Room {
         live(`${N(e.pid)} natsinelas at out na.`);
         break;
       }
-      case 'steal': await sc.pass(e.from, e.pid); break;
-      case 'shuffle': sc.shufflePile(); await wait(300); break;
+      case 'steal': {
+        if (e.pid === me) {
+          const g = await this.waitPriv(p => (p.stolen || []).find(x => x.id === e.id));
+          if (g) { const d = this.def(g.k); await sc.spotlight([d], { from: sc.tossFrom(e.from), title: `Nakuha mo kay ${this.name(e.from)}: ${d.name}`, sub: e.via === 'favor' ? 'Ibinigay niya sa iyo.' : 'Naagaw mo!', tone: 'good', dest: 'hand' }); break; }
+        } else if (e.from === me) {
+          const l = await this.waitPriv(p => (p.lost || []).find(x => x.id === e.id));
+          if (l) { const d = this.def(l.k); await sc.spotlight([d], { from: { x: 50, y: 110 }, title: `Napunta kay ${this.name(e.pid)}: ${d.name}`, sub: e.via === 'favor' ? 'Ibinigay mo.' : 'Naagaw sa iyo!', tone: 'bad', dest: sc.tossFrom(e.pid) }); break; }
+        }
+        await sc.pass(e.from, e.pid); sc.plusOne(e.pid); break;
+      }
+      case 'shuffle': sc.shufflePile(); sc.banner('Hinalo ang pile! 🍧'); await wait(500); break;
       case 'peek': sc.say(e.pid, 'Hmm… 👀', 1400); break;
-      case 'attack': sc.say(e.pid, 'Utos ni Nanay! 📢', 1500); if (e.to === me) { snd('turn'); toast(`${e.turns} turns ka!`); } break;
-      case 'canceled': sc.say(e.pid, 'Hala, na-cancel! 😩', 1500); break;
+      case 'attack': if (e.to === me) { snd('turn'); sc.banner(`IKAW: ${e.turns} TURNS!`, 'red'); } else sc.banner(`${this.name(e.to)}: ${e.turns} turns`, 'blue'); await wait(400); break;
+      case 'canceled': (this.lastPlayEls || []).forEach(el => { const s = document.createElement('span'); s.className = 'stamp'; s.textContent = 'NA-CANCEL'; el.appendChild(s); }); sc.banner('Na-cancel! ✋', 'red'); sc.say(e.pid, 'Hala! 😩', 1500); await wait(400); break;
       case 'miss': sc.say(e.pid, 'Wala ako niyan! 😜', 1500); break;
       case 'over': await wait(300); this.showOver(e); break;
     }
@@ -421,7 +466,8 @@ class Room {
     this.scene.render(p, me, can);
     $('#chips').innerHTML = p.order.map(id => { const x = p.players.find(q => q.id === id); const t = p.turn === id && p.phase === 'play' && x.alive;
       return `<span class="chip ${t ? 'turn' : ''} ${x.alive ? '' : 'out'}">${t ? '▶ ' : ''}${esc(id === me ? 'Ikaw' : x.name)}: ${x.alive ? x.count + ' baraha' : 'out'}${t && p.left > 1 ? ` (${p.left} turns)` : ''}</span>`; }).join('') +
-      `<span class="chip">🩴 sa pile: ${p.tsinelasLeft}</span><span class="chip">🂠 ${p.deckCount}</span>`;
+      `<span class="chip">🩴 sa pile: ${p.tsinelasLeft}</span><span class="chip">🂠 ${p.deckCount}</span><button class="histbtn" id="histBtn" aria-label="Kasaysayan ng laro">📜 Kasaysayan</button>`;
+    $('#histBtn').onclick = () => ask({ title: '📜 Kasaysayan ng laro', html: `<ol class="hist" reversed>${(this.pub.log || []).slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol>`, buttons: [{ label: 'Sige', value: 1, cls: 'sun' }] });
     const lg = p.log || []; $('#logVis').innerHTML = lg.slice(-2).map((l, i, a) => i === a.length - 1 ? `<b>${esc(l)}</b>` : esc(l)).join('<br>');
     if (lg.length && lg[lg.length - 1] !== this.lastLog) { this.lastLog = lg[lg.length - 1]; live(this.lastLog); }
     if (p.turn === me && this.lastTurn !== p.turn + ':' + p.left && p.phase === 'play' && alive) snd('turn');
@@ -436,7 +482,7 @@ class Room {
     if (this.sel && !hand.some(c => c.id === this.sel)) this.sel = null;
     const focusId = document.activeElement?.dataset?.cid;
     $('#hand').innerHTML = alive ? hand.map(c => { const d = this.def(c.k), n = cnt(c.k);
-      return `<button class="card ${cardCls(d)}${n >= 2 ? ' pairable' : ''}" data-n="${n}" data-cid="${c.id}" aria-pressed="${this.sel === c.id}" aria-label="${esc(d.name)}${n >= 2 ? `, may ${n} ka` : ''}. ${esc(d.desc || '')}">${cardFace(d)}</button>`; }).join('') : '<p style="margin:8px">Out ka na. Nanonood ka na lang. 👀</p>';
+      return `<button class="card ${cardCls(d)}${n >= 2 ? ' pairable' : ''}${this.newIds.has(c.id) && Date.now() - this.newAt < 15000 ? ' isnew' : ''}" data-n="${n}" data-cid="${c.id}" aria-pressed="${this.sel === c.id}" aria-label="${esc(d.name)}${n >= 2 ? `, may ${n} ka` : ''}. ${esc(d.desc || '')}">${cardFace(d)}</button>`; }).join('') : '<p style="margin:8px">Out ka na. Nanonood ka na lang. 👀</p>';
     $('#hand').querySelectorAll('[data-cid]').forEach(b => b.onclick = () => { const id = +b.dataset.cid; this.sel = this.sel === id ? null : id; this.render(); $(`#hand [data-cid="${id}"]`)?.focus(); });
     if (focusId) $(`#hand [data-cid="${focusId}"]`)?.focus();
     $('#handCnt').textContent = hand.length;

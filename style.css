@@ -293,3 +293,28 @@ header.top{padding-top:calc(6px + env(safe-area-inset-top))}
 }
 @media (max-width:700px){ header h1{white-space:nowrap} }
 @media (max-width:380px){ .hbtn{min-width:38px;min-height:38px;padding:0 6px} header h1{font-size:1rem} }
+
+/* ---------- card spotlight, stamps, banners ---------- */
+.spot{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:38;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:1.2cqw}
+.spot-cards{position:relative;width:21cqw;height:29.4cqw}
+.spot .card.spotcard{position:absolute;inset:0;width:21cqw;height:29.4cqw;font-size:4.2cqw;border-width:.6cqw;border-radius:2cqw;box-shadow:0 1cqw 0 #1d1a16,0 0 0 1.2cqw rgba(255,255,255,.55),0 2cqw 6cqw rgba(0,0,0,.35);transform:translateX(var(--x,0)) rotate(var(--r,0))}
+.spot .card.spotcard .emo{font-size:9cqw}
+.spot .card.spotcard .art{width:80%}
+.spot-cap{background:#1d1a16;color:#fff;border-radius:2cqw;padding:.8cqw 2.4cqw;text-align:center;max-width:70cqw;display:flex;flex-direction:column;line-height:1.15;box-shadow:0 .6cqw 0 rgba(0,0,0,.3)}
+.spot-cap b{font-size:max(3.6cqw,13px)}
+.spot-cap span{font-size:max(2.8cqw,11px);color:#fcd116}
+.spot.good .spot-cap{background:#2a9d8f}
+.spot.bad .spot-cap{background:var(--red)}
+.spot.bad .spot-cap span{color:#fff}
+.stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-18deg);border:.5cqw solid var(--red);color:var(--red);background:rgba(255,255,255,.85);font-weight:800;font-size:max(2.6cqw,10px);padding:0 1cqw;border-radius:.8cqw;white-space:nowrap;z-index:2;letter-spacing:.2cqw}
+.spot .stamp{font-size:max(4.4cqw,15px);border-width:.8cqw}
+.banner{position:absolute;left:50%;top:13%;transform:translate(-50%,-50%);z-index:39;background:var(--sun);color:#1d1a16;border:.6cqw solid #1d1a16;border-radius:99px;padding:.6cqw 3.4cqw;font-weight:800;font-size:max(4.6cqw,16px);white-space:nowrap;box-shadow:0 .8cqw 0 #1d1a16;pointer-events:none}
+.banner.red{background:var(--red);color:#fff}
+.banner.blue{background:var(--blue);color:#fff}
+.plus{position:absolute;z-index:37;font-weight:800;font-size:max(3.4cqw,13px);color:#fff;background:#1d1a16;border-radius:99px;padding:0 1.4cqw;pointer-events:none;transform:translate(-50%,-50%)}
+/* new card in hand */
+#hand .card.isnew{box-shadow:0 0 0 4px #2a9d8f,0 3px 0 #1d1a16}
+#hand .card.isnew::before{content:"BAGO";position:absolute;left:3px;top:26%;font-size:.6em;background:#2a9d8f;color:#fff;border-radius:6px;padding:0 4px;z-index:1}
+.histbtn{flex:none;border:2px solid var(--line);border-radius:99px;padding:1px 10px;font-weight:700;font-size:.85rem;background:var(--panel);min-height:30px}
+.hist{max-height:55dvh;overflow:auto;margin:0;padding-left:1.2em;font-size:.95rem}
+.hist li{margin:2px 0}

@@ -32,7 +32,7 @@ export function createGame({ players, set, speed = 1, now = Date.now() }) {
     hands, know, deck: pool, discard: [],
     turn: players[0].id, left: 1, attacked: false,
     pending: null, busyUntil: now, botAt: now + 1500, botPlays: 0, turnStart: now,
-    log: [], fx: [], fxSeq: 0, out: [], winner: null, peeks: {}, seq: 0,
+    log: [], fx: [], fxSeq: 0, out: [], winner: null, peeks: {}, seq: 0, lastDraw: {},
   };
   log(s, `Bagong laro: ${n} manlalaro, ${n - 1} tsinelas sa pile.`);
   log(s, `${s.players[0].name} ang mauuna.`);
@@ -90,7 +90,8 @@ export function apply(s, pid, a, now = Date.now()) {
       if (kind === 'three') { named = a.named; if (!s.def[named]) return err('Pumili ng baraha.'); }
       cards.forEach(c => { s.hands[pid].splice(s.hands[pid].indexOf(c), 1); s.discard.push(c); });
       const label = kind === 'pair' ? `Pares (2× ${cardName(s, k)})` : kind === 'three' ? `Tatluhan (3× ${cardName(s, k)})` : cardName(s, k);
-      fx(s, { t: 'toss', pid, k, n: ids.length });
+      fx(s, { t: 'toss', pid, k, n: ids.length, kind, target, named });
+      busy(s, now, 1300);
       log(s, `${nm(s, pid)}: ${label}${target ? ` → ${nm(s, target)}` : ''}${named ? ` (hinihingi: ${cardName(s, named)})` : ''}.`);
       if (me.bot) s.botPlays++;
       s.turnStart = now;
@@ -104,7 +105,8 @@ export function apply(s, pid, a, now = Date.now()) {
       s.discard.push(c);
       pd.canceled = !pd.canceled; pd.last = pid; pd.passed = []; pd.botDone = [];
       pd.until = now + TIMING.nope * s.speed; pd.botAt = now + 900 * s.speed;
-      fx(s, { t: 'toss', pid, k: c.k, n: 1, nope: true });
+      fx(s, { t: 'toss', pid, k: c.k, n: 1, nope: true, canceling: pd.canceled });
+      busy(s, now, 1000);
       log(s, `${nm(s, pid)}: ${cardName(s, c.k)}!`);
       if (!nopeEligible(s).length) resolveNope(s, now);
       return ok();
@@ -180,32 +182,33 @@ function effect(s, id, play, now) {
     if (!th.length) { log(s, `Walang maagaw kay ${nm(s, target)}.`); return; }
     const c = th.splice(rnd(th.length), 1)[0]; s.hands[id].push(c);
     log(s, `${nm(s, id)} umagaw ng baraha kay ${nm(s, target)}.`);
-    fx(s, { t: 'steal', pid: id, from: target, privK: c.k }); return;
+    fx(s, { t: 'steal', pid: id, from: target, privK: c.k, via: 'pair' }); return;
   }
   if (kind === 'three') {
     const i = th.findIndex(c => c.k === named);
     if (i < 0) { log(s, `Walang ${cardName(s, named)} si ${nm(s, target)}.`); fx(s, { t: 'miss', pid: target }); return; }
     const c = th.splice(i, 1)[0]; s.hands[id].push(c);
     log(s, `Ibinigay ni ${nm(s, target)} ang ${cardName(s, named)} kay ${nm(s, id)}!`);
-    fx(s, { t: 'steal', pid: id, from: target }); return;
+    fx(s, { t: 'steal', pid: id, from: target, privK: c.k, via: 'three', shownK: c.k }); return;
   }
 }
 function give(s, from, to, c, now) {
   s.hands[from].splice(s.hands[from].indexOf(c), 1); s.hands[to].push(c);
   if (s.pending && s.pending.kind === 'favor') s.pending = null;
   log(s, `${nm(s, from)} nagbigay ng baraha kay ${nm(s, to)}.`);
-  fx(s, { t: 'steal', pid: to, from });
+  fx(s, { t: 'steal', pid: to, from, privK: c.k, via: 'favor' });
 }
 
 // ---------- drawing & Nanay ----------
 function doDraw(s, id, now) {
   const c = s.deck.pop();
   Object.keys(s.know).forEach(k => s.know[k].shift());
+  const seq = ++s.seq; s.lastDraw = s.lastDraw || {}; s.lastDraw[id] = { seq, k: c.k, id: c.id };
   if (c.k !== s.bombKey) {
-    s.hands[id].push(c); fx(s, { t: 'draw', pid: id });
-    log(s, `${nm(s, id)} bumunot.`); busy(s, now, 450); endTurn(s, id, now); return;
+    s.hands[id].push(c); fx(s, { t: 'draw', pid: id, seq });
+    log(s, `${nm(s, id)} bumunot.`); busy(s, now, P(s, id).bot ? 700 : 1300); endTurn(s, id, now); return;
   }
-  fx(s, { t: 'draw', pid: id, bomb: true });
+  fx(s, { t: 'draw', pid: id, bomb: true, seq, k: c.k });
   fx(s, { t: 'nanay', pid: id });
   log(s, `${nm(s, id)} nabunot ang ${cardName(s, c.k)}!`);
   busy(s, now, 3300);
@@ -345,11 +348,12 @@ export function publicView(s, now = Date.now()) {
       target: pd.play?.target, from: pd.from, to: pd.to, pid: pd.pid, msLeft: Math.max(0, pd.until - now), passed: pd.passed || [],
     } : null,
     busyMs: Math.max(0, s.busyUntil - now), turnMsLeft: Math.max(0, TIMING.turn - (now - s.turnStart)),
-    log: s.log.slice(-12), fx: s.fx.map(({ privK, ...e }) => e), winner: s.winner, out: s.out,
+    log: s.log.slice(-30), fx: s.fx.map(({ privK, ...e }) => e), winner: s.winner, out: s.out,
   };
 }
 export function privateView(s, pid) {
-  const fxPriv = s.fx.filter(e => e.t === 'steal' && e.privK && (e.pid === pid)).map(e => ({ id: e.id, k: e.privK }));
-  return { hand: s.hands[pid] || [], know: s.know[pid] || [], peek: s.peeks[pid] || null, stolen: fxPriv };
+  const got = s.fx.filter(e => e.t === 'steal' && e.privK && e.pid === pid).map(e => ({ id: e.id, k: e.privK }));
+  const lost = s.fx.filter(e => e.t === 'steal' && e.privK && e.from === pid).map(e => ({ id: e.id, k: e.privK }));
+  return { hand: s.hands[pid] || [], know: s.know[pid] || [], peek: s.peeks[pid] || null, stolen: got, lost, lastDraw: (s.lastDraw || {})[pid] || null };
 }
 export const _internals = { nextAlive, alive, botChoose };
